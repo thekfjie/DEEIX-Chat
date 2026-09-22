@@ -1,0 +1,6 @@
+services:
+  app:
+    image: deeix-chat:local-0.4.3-impersonation-expiring
+    environment:
+      # Current relay negotiates HTTP/1.1 already; opt in only for a reproduced issue.
+      GODEBUG: ""

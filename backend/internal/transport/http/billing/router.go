@@ -30,6 +30,7 @@ func (m *Module) RegisterAdminRoutes(adminGroup *gin.RouterGroup) {
 	adminGroup.GET("/billing/plans", m.Handler.ListPlans)
 	adminGroup.PATCH("/billing/plans/:id", m.Handler.UpdatePlan)
 	adminGroup.PATCH("/billing/accounts/:user_id/balance", m.Handler.UpdateBillingAccountBalance)
+	adminGroup.POST("/billing/accounts/:user_id/expiring-credits", m.Handler.GrantExpiringCredit)
 	adminGroup.GET("/billing/redemption-codes", m.Handler.ListRedemptionCodes)
 	adminGroup.POST("/billing/redemption-codes", m.Handler.CreateRedemptionCodes)
 	adminGroup.POST("/billing/redemption-codes/batch-delete", m.Handler.BatchDeleteRedemptionCodes)

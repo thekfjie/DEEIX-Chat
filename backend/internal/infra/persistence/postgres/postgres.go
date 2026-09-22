@@ -109,6 +109,7 @@ func migrate(db *gorm.DB, cfg config.Config) error {
 		"identity_credentials":           "用户认证凭据表",
 		"identity_sessions":              "用户登录会话表",
 		"identity_auth_events":           "用户认证事件表",
+		"identity_impersonation_tokens":  "管理员测试登录一次性票据表",
 		"identity_providers":             "企业身份源配置表",
 		"identity_user_links":            "用户第三方身份绑定表",
 		"identity_mfa_settings":          "用户双因素认证配置表",

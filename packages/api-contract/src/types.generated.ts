@@ -609,6 +609,14 @@ export interface CleanupLogsResponseDoc {
   errorMsg: string;
 }
 
+export interface ConsumeImpersonationTokenRequest {
+  /**
+   * @minLength 20
+   * @maxLength 4096
+   */
+  token: string;
+}
+
 export interface ContentModerationCategoryCatalogResponse {
   image: string[];
   text: string[];
@@ -1129,6 +1137,17 @@ export interface CreateConversationShareRequest {
   defaultMessagePublicIDs?: string[];
 }
 
+export interface CreateImpersonationLinkRequest {
+  /**
+   * @min 0
+   * @max 3600
+   */
+  expiresInSeconds: number;
+  /** @maxLength 512 */
+  redirectPath: string;
+  targetUserID: number;
+}
+
 export interface CreateModelDisplayGroupRequest {
   /** @maxLength 2048 */
   icon?: string;
@@ -1196,6 +1215,11 @@ export interface CreatePermissionGroupRequest {
 
 export interface CreateRedemptionCodeRequest {
   /**
+   * @min 0.1
+   * @max 3650
+   */
+  balanceDurationDays?: number;
+  /**
    * @minLength 3
    * @maxLength 64
    */
@@ -1205,8 +1229,8 @@ export interface CreateRedemptionCodeRequest {
   /** @maxLength 255 */
   description?: string;
   /**
-   * @min 0
-   * @max 3660
+   * @min 1
+   * @max 3650
    */
   durationDays?: number;
   expiresAt?: string | null;
@@ -1444,6 +1468,27 @@ export interface Envelope {
   requestId?: string;
 }
 
+export interface ExpiringCreditGrantDataResponse {
+  account: BillingAccountResponse;
+  credit: ExpiringCreditResponse;
+}
+
+export interface ExpiringCreditResponse {
+  consumedAt: string | null;
+  createdAt: string;
+  createdByUserID: number;
+  description: string;
+  expiredAt: string | null;
+  expiresAt: string;
+  id: number;
+  originalNanousd: number;
+  originalUSD: number;
+  remainingNanousd: number;
+  remainingUSD: number;
+  status: string;
+  userID: number;
+}
+
 export interface FileEmbeddingSkipResponse {
   fileID: string;
   reason: string;
@@ -1562,6 +1607,23 @@ export interface GetKnowledgeBaseFileProcessingStatusesRequest {
   fileIDs: string[];
 }
 
+export interface GrantExpiringCreditRequest {
+  creditUSD: number;
+  /** @maxLength 255 */
+  description?: string;
+  /**
+   * @min 0.1
+   * @max 3650
+   * @example 0.1
+   */
+  durationDays: number;
+  /**
+   * @minLength 8
+   * @maxLength 128
+   */
+  idempotencyKey: string;
+}
+
 export interface GroupModelsResponse {
   modelIDs: number[];
   rules: PermissionGroupModelRuleResponse[];
@@ -1638,6 +1700,15 @@ export interface IdentityProviderResponse {
 export interface IdentityProviderResponseDoc {
   data: IdentityProviderResponse;
   errorMsg: string;
+}
+
+export interface ImpersonationLinkResponse {
+  expiresAt: string;
+  path: string;
+  redirectPath: string;
+  targetUserID: number;
+  targetUsername: string;
+  url: string;
 }
 
 export interface ImportOpenWebUIUsersRequest {
@@ -3041,6 +3112,7 @@ export interface RedemptionCodeListResponseDoc {
 }
 
 export interface RedemptionCodeResponse {
+  balanceDurationSeconds: number;
   code?: string;
   codeHint: string;
   createdAt: string;
@@ -3079,6 +3151,7 @@ export interface RedemptionRecordResponse {
   balanceAfterNanousd: number | null;
   /** BalanceBeforeNanousd / BalanceAfterNanousd 来自余额流水；订阅类兑换无流水时为 null。 */
   balanceBeforeNanousd: number | null;
+  balanceDurationSeconds: number;
   codeDescription: string;
   codeHint: string;
   codeID: number;
@@ -4672,6 +4745,22 @@ export namespace Admin {
   }
 
   /**
+   * No description
+   * @tags admin-auth
+   * @name AuthImpersonationLinksCreate
+   * @summary 生成一次性管理员代登录链接
+   * @request POST:/admin/auth/impersonation-links
+   * @secure
+   */
+  export namespace AuthImpersonationLinksCreate {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = CreateImpersonationLinkRequest;
+    export type RequestHeaders = {};
+    export type ResponseBody = ImpersonationLinkResponse;
+  }
+
+  /**
    * @description 管理员保存第三方身份源的展示顺序
    * @tags admin-auth
    * @name AuthProviderOrderPartialUpdate
@@ -4777,6 +4866,25 @@ export namespace Admin {
     export type RequestBody = UpdateBillingAccountBalanceRequest;
     export type RequestHeaders = {};
     export type ResponseBody = BillingAccountResponseDoc;
+  }
+
+  /**
+   * @description 发放指定美元额度；消费优先使用最早到期批次，到期后自动回收未使用部分
+   * @tags admin-billing
+   * @name BillingAccountsExpiringCreditsCreate
+   * @summary 管理员发放限时额度
+   * @request POST:/admin/billing/accounts/{user_id}/expiring-credits
+   * @secure
+   */
+  export namespace BillingAccountsExpiringCreditsCreate {
+    export type RequestParams = {
+      /** 用户ID */
+      userId: number;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = GrantExpiringCreditRequest;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpiringCreditGrantDataResponse;
   }
 
   /**
@@ -7814,6 +7922,21 @@ export namespace Announcements {
 }
 
 export namespace Auth {
+  /**
+   * No description
+   * @tags auth
+   * @name ImpersonateCreate
+   * @summary 消费一次性管理员代登录票据
+   * @request POST:/auth/impersonate
+   */
+  export namespace ImpersonateCreate {
+    export type RequestParams = {};
+    export type RequestQuery = {};
+    export type RequestBody = ConsumeImpersonationTokenRequest;
+    export type RequestHeaders = {};
+    export type ResponseBody = LoginResponseDoc;
+  }
+
   /**
    * @description 登录后返回JWT访问令牌
    * @tags auth

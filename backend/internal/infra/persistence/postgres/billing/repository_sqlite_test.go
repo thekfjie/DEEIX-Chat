@@ -1415,7 +1415,7 @@ func openBillingSQLiteTestDB(t *testing.T) *gorm.DB {
 		_ = sqlDB.Close()
 	})
 
-	if err := db.AutoMigrate(&model.UsageLedger{}, &model.BillingAccount{}, &model.BalanceTransaction{}, &model.UsageReservation{}, &model.Redemption{}); err != nil {
+	if err := db.AutoMigrate(&model.UsageLedger{}, &model.BillingAccount{}, &model.BalanceTransaction{}, &model.ExpiringCredit{}, &model.UsageReservation{}, &model.Redemption{}); err != nil {
 		t.Fatalf("migrate billing tables: %v", err)
 	}
 	return db

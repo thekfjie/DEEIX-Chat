@@ -5,7 +5,9 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	appauth "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/auth"
@@ -105,6 +107,15 @@ func isHTTPSRequest(c *gin.Context) bool {
 
 func (h *Handler) shouldUseSecureCookie(c *gin.Context) bool {
 	return isHTTPSRequest(c) || (h.service != nil && h.service.ShouldUseSecureCookies())
+}
+
+func buildImpersonationFrontendPath(token string, redirectPath string) string {
+	values := url.Values{}
+	values.Set("token", token)
+	if strings.TrimSpace(redirectPath) != "" {
+		values.Set("next", strings.TrimSpace(redirectPath))
+	}
+	return "/auth/impersonate#" + values.Encode()
 }
 
 // LoginOptions godoc
@@ -767,6 +778,90 @@ func (h *Handler) Login(c *gin.Context) {
 			UserAgent:   auditCtx.UserAgent,
 			Detail:      map[string]string{"event": "user_login"},
 		})
+	}
+
+	h.writeRefreshTokenCookie(c, result)
+	response.Success(c, toLoginResponse(result))
+}
+
+// CreateImpersonationLink godoc
+// @Summary 生成一次性管理员代登录链接
+// @Tags admin-auth
+// @Accept json
+// @Produce json
+// @Security BearerAuth
+// @Param body body CreateImpersonationLinkRequest true "代登录目标"
+// @Success 200 {object} ImpersonationLinkResponse
+// @Failure 403 {object} ErrorDoc
+// @Router /admin/auth/impersonation-links [post]
+func (h *Handler) CreateImpersonationLink(c *gin.Context) {
+	var req CreateImpersonationLinkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequestBody(c, err)
+		return
+	}
+
+	result, err := h.service.CreateImpersonationLink(
+		c.Request.Context(),
+		middleware.MustUserID(c),
+		req.TargetUserID,
+		req.ExpiresInSeconds,
+		req.RedirectPath,
+		middleware.MustRequestID(c),
+		middleware.ResolveSessionAuditContext(c),
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, appauth.ErrImpersonationPermissionDenied):
+			response.ErrorFrom(c, http.StatusForbidden, err)
+		case errors.Is(err, appauth.ErrImpersonationTargetNotAllowed):
+			response.ErrorFrom(c, http.StatusConflict, err)
+		case errors.Is(err, user.ErrUserNotFound):
+			response.ErrorFrom(c, http.StatusNotFound, err)
+		default:
+			response.ErrorFrom(c, http.StatusInternalServerError, err)
+		}
+		return
+	}
+
+	path := buildImpersonationFrontendPath(result.Token, result.RedirectPath)
+	response.Success(c, toImpersonationLinkResponse(result, path, h.service.ImpersonationWebOrigin()))
+}
+
+// ConsumeImpersonationToken godoc
+// @Summary 消费一次性管理员代登录票据
+// @Tags auth
+// @Accept json
+// @Produce json
+// @Param body body ConsumeImpersonationTokenRequest true "一次性票据"
+// @Success 200 {object} LoginResponseDoc
+// @Failure 401 {object} ErrorDoc
+// @Router /auth/impersonate [post]
+func (h *Handler) ConsumeImpersonationToken(c *gin.Context) {
+	var req ConsumeImpersonationTokenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequestBody(c, err)
+		return
+	}
+
+	result, err := h.service.ConsumeImpersonationToken(
+		c.Request.Context(),
+		req.Token,
+		middleware.MustRequestID(c),
+		middleware.ResolveSessionAuditContext(c),
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, appauth.ErrInvalidImpersonationToken):
+			response.ErrorFrom(c, http.StatusUnauthorized, err)
+		case errors.Is(err, appauth.ErrImpersonationPermissionDenied):
+			response.ErrorFrom(c, http.StatusForbidden, err)
+		case errors.Is(err, appauth.ErrImpersonationTargetNotAllowed):
+			response.ErrorFrom(c, http.StatusForbidden, err)
+		default:
+			response.ErrorFrom(c, http.StatusInternalServerError, err)
+		}
+		return
 	}
 
 	h.writeRefreshTokenCookie(c, result)

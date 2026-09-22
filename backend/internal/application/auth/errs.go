@@ -172,6 +172,12 @@ var (
 	ErrProviderDesktopRedirectInvalid    = apperr.NewMasked("auth.invalid_redirect_uri", "invalid callback URL", "invalid desktop redirect uri")
 	ErrProviderCallbackBaseInvalid       = apperr.NewMasked("auth.provider_callback_misconfigured", "provider auth bridge callback url is not configured", "provider auth bridge requires PUBLIC_API_BASE_URL")
 	ErrProviderCallbackBaseDirty         = apperr.NewMasked("auth.provider_callback_misconfigured", "provider auth bridge callback url is not configured", "provider auth bridge requires a clean PUBLIC_API_BASE_URL")
+	// ErrInvalidImpersonationToken 表示管理员测试登录票据无效、已过期或已使用。
+	ErrInvalidImpersonationToken = apperr.New("auth.invalid_impersonation_token", "invalid impersonation token")
+	// ErrImpersonationPermissionDenied 表示当前管理员无权生成测试登录票据。
+	ErrImpersonationPermissionDenied = apperr.New("auth.impersonation_permission_denied", "impersonation permission denied")
+	// ErrImpersonationTargetNotAllowed 表示目标用户状态或角色不允许被测试登录。
+	ErrImpersonationTargetNotAllowed = apperr.New("auth.impersonation_target_not_allowed", "impersonation target not allowed")
 )
 
 // IdentityProviderDeleteConflictError 携带身份源删除冲突的受影响用户数量。

@@ -71,5 +71,13 @@
       "noteSuffix": " and choose again.",
       "signInExistingAccount": "Sign in to existing account"
     }
+  },
+  "impersonationCallback": {
+    "missingToken": "The test sign-in link is missing its token.",
+    "failed": "Test sign-in failed",
+    "errorTitle": "Test sign-in was not completed",
+    "loading": "Signing in",
+    "loadingDescription": "Verifying the test sign-in link. Please wait.",
+    "backToLogin": "Back to sign-in"
   }
 }

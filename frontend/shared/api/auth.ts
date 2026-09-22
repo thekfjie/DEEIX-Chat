@@ -10,6 +10,7 @@ import type {
   EmailBootstrapCompletePayload,
   EmailChangeCompletePayload,
   EmailVerificationStartData,
+  ImpersonationLinkData,
   EmailRegistrationStartData,
   LoginData,
   LoginOptionsData,
@@ -49,6 +50,25 @@ export async function login(username: string, password: string): Promise<LoginDa
   return apiRequest<LoginData>("/api/v1/auth/login", {
     method: "POST",
     body: { username, password },
+  });
+}
+
+export async function consumeImpersonationToken(token: string): Promise<LoginData> {
+  return apiRequest<LoginData>("/api/v1/auth/impersonation/consume", {
+    method: "POST",
+    body: { token },
+  });
+}
+
+export async function createImpersonationLink(
+  accessToken: string,
+  targetUserID: number,
+  payload: { expiresInSeconds?: number; redirectPath?: string } = {},
+): Promise<ImpersonationLinkData> {
+  return apiRequest<ImpersonationLinkData>("/api/v1/admin/auth/impersonation-links", {
+    method: "POST",
+    accessToken,
+    body: { targetUserID, ...payload },
   });
 }
 

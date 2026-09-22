@@ -1110,6 +1110,77 @@ func (r *Repo) RecordAuthEvent(ctx context.Context, input repository.AuthEventIn
 	return translateError(r.db.WithContext(ctx).Create(item).Error)
 }
 
+// CreateImpersonationToken 创建管理员测试登录票据。明文 token 不入库，仅保存哈希。
+func (r *Repo) CreateImpersonationToken(ctx context.Context, item *domainuser.ImpersonationToken) error {
+	dbItem := toModelImpersonationToken(item)
+	if err := r.db.WithContext(ctx).Create(dbItem).Error; err != nil {
+		return translateError(err)
+	}
+	item.ID = dbItem.ID
+	item.CreatedAt = dbItem.CreatedAt
+	item.UpdatedAt = dbItem.UpdatedAt
+	return nil
+}
+
+// ConsumeImpersonationToken 原子消费管理员测试登录票据。
+func (r *Repo) ConsumeImpersonationToken(
+	ctx context.Context,
+	tokenHash string,
+	now time.Time,
+	requestID string,
+	clientIP string,
+	userAgent string,
+) (*domainuser.ImpersonationToken, error) {
+	var consumed model.UserImpersonationToken
+	err := r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var item model.UserImpersonationToken
+		if err := tx.Where("token_hash = ?", tokenHash).First(&item).Error; err != nil {
+			return translateError(err)
+		}
+		if item.ConsumedAt != nil || !item.ExpiresAt.After(now) {
+			return repository.ErrNotFound
+		}
+
+		updates := map[string]any{
+			"consumed_at":    now,
+			"consume_ip":     clientIP,
+			"consume_ua":     userAgent,
+			"consume_req_id": requestID,
+		}
+		result := tx.Model(&model.UserImpersonationToken{}).
+			Where("id = ? AND consumed_at IS NULL AND expires_at > ?", item.ID, now).
+			Updates(updates)
+		if result.Error != nil {
+			return translateError(result.Error)
+		}
+		if result.RowsAffected != 1 {
+			return repository.ErrNotFound
+		}
+		item.ConsumedAt = &now
+		item.ConsumeIP = clientIP
+		item.ConsumeUA = userAgent
+		item.ConsumeReqID = requestID
+		consumed = item
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return toDomainImpersonationToken(consumed), nil
+}
+
+// SetImpersonationTokenLoginSession 记录测试登录票据消费后创建的会话 ID。
+func (r *Repo) SetImpersonationTokenLoginSession(ctx context.Context, tokenID uint, sessionID string) error {
+	if tokenID == 0 {
+		return repository.ErrInvalidInput
+	}
+	return translateError(r.db.WithContext(ctx).
+		Model(&model.UserImpersonationToken{}).
+		Where("id = ?", tokenID).
+		Update("login_session", sessionID).
+		Error)
+}
+
 // CreateSession 创建用户登录会话。
 func (r *Repo) CreateSession(ctx context.Context, item *domainuser.Session) error {
 	dbSession := toModelSession(item)
@@ -2054,6 +2125,47 @@ func toModelSession(item *domainuser.Session) *model.UserSession {
 		ExpiresAt:                item.ExpiresAt,
 		RevokedAt:                item.RevokedAt,
 		RevokeReason:             item.RevokeReason,
+	}
+}
+
+func toDomainImpersonationToken(item model.UserImpersonationToken) *domainuser.ImpersonationToken {
+	return &domainuser.ImpersonationToken{
+		ID:           item.ID,
+		TokenHash:    item.TokenHash,
+		ActorUserID:  item.ActorUserID,
+		TargetUserID: item.TargetUserID,
+		RedirectPath: item.RedirectPath,
+		ExpiresAt:    item.ExpiresAt,
+		ConsumedAt:   item.ConsumedAt,
+		ConsumeIP:    item.ConsumeIP,
+		ConsumeUA:    item.ConsumeUA,
+		ConsumeReqID: item.ConsumeReqID,
+		LoginSession: item.LoginSession,
+		CreatedAt:    item.CreatedAt,
+		UpdatedAt:    item.UpdatedAt,
+	}
+}
+
+func toModelImpersonationToken(item *domainuser.ImpersonationToken) *model.UserImpersonationToken {
+	if item == nil {
+		return &model.UserImpersonationToken{}
+	}
+	return &model.UserImpersonationToken{
+		BaseModel: model.BaseModel{
+			ID:        item.ID,
+			CreatedAt: item.CreatedAt,
+			UpdatedAt: item.UpdatedAt,
+		},
+		TokenHash:    item.TokenHash,
+		ActorUserID:  item.ActorUserID,
+		TargetUserID: item.TargetUserID,
+		RedirectPath: item.RedirectPath,
+		ExpiresAt:    item.ExpiresAt,
+		ConsumedAt:   item.ConsumedAt,
+		ConsumeIP:    item.ConsumeIP,
+		ConsumeUA:    item.ConsumeUA,
+		ConsumeReqID: item.ConsumeReqID,
+		LoginSession: item.LoginSession,
 	}
 }
 

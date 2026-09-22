@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"strings"
 	"time"
 
 	appauth "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/auth"
@@ -11,6 +12,16 @@ import (
 type LoginRequest struct {
 	Username string `json:"username" binding:"required,min=3,max=128"`
 	Password string `json:"password" binding:"required,min=6,max=128"`
+}
+
+type CreateImpersonationLinkRequest struct {
+	TargetUserID     uint   `json:"targetUserID" binding:"required"`
+	ExpiresInSeconds int    `json:"expiresInSeconds" binding:"omitempty,min=0,max=3600"`
+	RedirectPath     string `json:"redirectPath" binding:"omitempty,max=512"`
+}
+
+type ConsumeImpersonationTokenRequest struct {
+	Token string `json:"token" binding:"required,min=20,max=4096"`
 }
 
 // TwoFactorVerifyRequest verifies a pending two-factor login challenge.
@@ -424,6 +435,15 @@ type LoginResponse struct {
 	VerificationMethods     []string     `json:"verificationMethods,omitempty"`
 }
 
+type ImpersonationLinkResponse struct {
+	URL            string    `json:"url"`
+	Path           string    `json:"path"`
+	ExpiresAt      time.Time `json:"expiresAt"`
+	RedirectPath   string    `json:"redirectPath"`
+	TargetUserID   uint      `json:"targetUserID"`
+	TargetUsername string    `json:"targetUsername"`
+}
+
 // MeResponse 当前用户信息响应。
 type MeResponse struct {
 	User UserResponse `json:"user"`
@@ -480,6 +500,11 @@ type ActiveSessionListResponse struct {
 type LoginResponseDoc struct {
 	ErrorMsg string        `json:"errorMsg"`
 	Data     LoginResponse `json:"data"`
+}
+
+type ImpersonationLinkResponseDoc struct {
+	ErrorMsg string                    `json:"errorMsg"`
+	Data     ImpersonationLinkResponse `json:"data"`
 }
 
 // LoginOptionsResponseDoc 登录入口配置响应（Swagger 用）。
@@ -675,6 +700,21 @@ func toLoginResponse(d *appauth.LoginResult) LoginResponse {
 		TwoFactorRequired:       d.TwoFactorRequired,
 		TwoFactorChallengeToken: d.TwoFactorChallengeToken,
 		VerificationMethods:     toSecurityVerificationMethods(d.VerificationMethods),
+	}
+}
+
+func toImpersonationLinkResponse(d *appauth.ImpersonationLinkResult, path string, origin string) ImpersonationLinkResponse {
+	url := path
+	if origin != "" {
+		url = strings.TrimRight(origin, "/") + path
+	}
+	return ImpersonationLinkResponse{
+		URL:            url,
+		Path:           path,
+		ExpiresAt:      d.ExpiresAt,
+		RedirectPath:   d.RedirectPath,
+		TargetUserID:   d.TargetUserID,
+		TargetUsername: d.TargetUsername,
 	}
 }
 

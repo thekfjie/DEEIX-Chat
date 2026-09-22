@@ -85,6 +85,34 @@ export type AdminBillingAccountData = Omit<BillingAccountDataResponse, "account"
 
 export type UpdateAdminBillingAccountBalanceRequest = UpdateBillingAccountBalanceRequest;
 
+export type GrantAdminExpiringCreditRequest = {
+  idempotencyKey: string;
+  creditUSD: number;
+  durationDays: number;
+  description?: string;
+};
+
+export type AdminExpiringCreditDTO = {
+  id: number;
+  userID: number;
+  originalNanousd: number;
+  originalUSD: number;
+  remainingNanousd: number;
+  remainingUSD: number;
+  status: string;
+  expiresAt: string;
+  consumedAt?: string | null;
+  expiredAt?: string | null;
+  createdByUserID: number;
+  description: string;
+  createdAt: string;
+};
+
+export type AdminExpiringCreditGrantData = {
+  credit: AdminExpiringCreditDTO;
+  account: AdminBillingAccountDTO;
+};
+
 export type AdminRedemptionCodeDTO = Omit<
   RedemptionCodeResponse,
   "code"

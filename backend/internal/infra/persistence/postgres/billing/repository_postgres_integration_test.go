@@ -32,7 +32,7 @@ func TestReserveUsageBalanceSerializesConcurrentPostgresRequests(t *testing.T) {
 	}
 	sqlDB.SetMaxOpenConns(8)
 	defer sqlDB.Close()
-	if err = db.AutoMigrate(&model.UsageLedger{}, &model.BillingAccount{}, &model.BalanceTransaction{}, &model.UsageReservation{}); err != nil {
+	if err = db.AutoMigrate(&model.UsageLedger{}, &model.BillingAccount{}, &model.BalanceTransaction{}, &model.UsageReservation{}, &model.ExpiringCredit{}); err != nil {
 		t.Fatalf("migrate billing tables: %v", err)
 	}
 

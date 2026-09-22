@@ -117,9 +117,12 @@ export function formatBillingDisplayBalanceFromUSD(value: number, options: Billi
   const amount = resolveSignedDisplayAmountFromUSD(value, options);
   const symbol = billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options));
   const sign = amount < 0 ? "-" : "";
+  if (amount !== 0 && Math.abs(amount) < 0.01) {
+    return amount < 0 ? `> -${symbol}0.01` : `< ${symbol}0.01`;
+  }
   return `${sign}${symbol}${Math.abs(amount).toLocaleString("en-US", {
-    minimumFractionDigits: 6,
-    maximumFractionDigits: 6,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   })}`;
 }
 

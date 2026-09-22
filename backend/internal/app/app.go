@@ -234,6 +234,7 @@ func NewApp() (*App, error) {
 	userService := user.NewService(userRepo)
 	billingRepo := billingrepo.NewRepo(db)
 	billingService := billing.NewService(billingRepo)
+	billingService.SetLogger(log)
 	billingService.SetAuditWriter(auditService)
 	billingService.SetRedemptionCodeSecret(cfg.DataEncryptionKey)
 	officialPricingService := billing.NewOfficialPricingService(
@@ -494,6 +495,7 @@ func NewApp() (*App, error) {
 		log.Warn("embedding index reconciliation failed", zap.Error(reconcileErr))
 	}
 	embeddingService.StartBackgroundWorkers(backgroundCtx)
+	billingService.StartBackgroundWorkers(backgroundCtx)
 	conversationService.StartBackgroundWorkers(backgroundCtx)
 	contentModerationService.StartBackgroundWorkers(backgroundCtx)
 	channelService.StartModelIconAssetCleanup(backgroundCtx)

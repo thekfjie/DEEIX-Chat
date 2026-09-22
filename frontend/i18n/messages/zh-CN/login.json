@@ -71,5 +71,13 @@
       "noteSuffix": "后重新选择。",
       "signInExistingAccount": "登录已有账号"
     }
+  },
+  "impersonationCallback": {
+    "missingToken": "测试登录链接缺少票据",
+    "failed": "测试登录失败",
+    "errorTitle": "测试登录未完成",
+    "loading": "登录中",
+    "loadingDescription": "正在校验测试登录链接，请稍候。",
+    "backToLogin": "返回登录页"
   }
 }

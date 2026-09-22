@@ -343,6 +343,50 @@ const docTemplate = `{
                 }
             }
         },
+        "/admin/auth/impersonation-links": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin-auth"
+                ],
+                "summary": "生成一次性管理员代登录链接",
+                "parameters": [
+                    {
+                        "description": "代登录目标",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/CreateImpersonationLinkRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ImpersonationLinkResponse"
+                        }
+                    },
+                    "403": {
+                        "description": "Forbidden",
+                        "schema": {
+                            "$ref": "#/definitions/AuthErrorDoc"
+                        }
+                    }
+                }
+            }
+        },
         "/admin/auth/provider-order": {
             "patch": {
                 "security": [
@@ -627,6 +671,58 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Internal Server Error",
+                        "schema": {
+                            "$ref": "#/definitions/BillingErrorDoc"
+                        }
+                    }
+                }
+            }
+        },
+        "/admin/billing/accounts/{user_id}/expiring-credits": {
+            "post": {
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "description": "发放指定美元额度；消费优先使用最早到期批次，到期后自动回收未使用部分",
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "admin-billing"
+                ],
+                "summary": "管理员发放限时额度",
+                "parameters": [
+                    {
+                        "type": "integer",
+                        "description": "用户ID",
+                        "name": "user_id",
+                        "in": "path",
+                        "required": true
+                    },
+                    {
+                        "description": "限时额度",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/GrantExpiringCreditRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/ExpiringCreditGrantDataResponse"
+                        }
+                    },
+                    "400": {
+                        "description": "Bad Request",
                         "schema": {
                             "$ref": "#/definitions/BillingErrorDoc"
                         }
@@ -8776,6 +8872,45 @@ const docTemplate = `{
                         "description": "Internal Server Error",
                         "schema": {
                             "$ref": "#/definitions/AnnouncementErrorDoc"
+                        }
+                    }
+                }
+            }
+        },
+        "/auth/impersonate": {
+            "post": {
+                "consumes": [
+                    "application/json"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "tags": [
+                    "auth"
+                ],
+                "summary": "消费一次性管理员代登录票据",
+                "parameters": [
+                    {
+                        "description": "一次性票据",
+                        "name": "body",
+                        "in": "body",
+                        "required": true,
+                        "schema": {
+                            "$ref": "#/definitions/ConsumeImpersonationTokenRequest"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "$ref": "#/definitions/LoginResponseDoc"
+                        }
+                    },
+                    "401": {
+                        "description": "Unauthorized",
+                        "schema": {
+                            "$ref": "#/definitions/AuthErrorDoc"
                         }
                     }
                 }
@@ -17307,6 +17442,19 @@ const docTemplate = `{
                 }
             }
         },
+        "ConsumeImpersonationTokenRequest": {
+            "type": "object",
+            "required": [
+                "token"
+            ],
+            "properties": {
+                "token": {
+                    "type": "string",
+                    "maxLength": 4096,
+                    "minLength": 20
+                }
+            }
+        },
         "ContentModerationCategoryCatalogResponse": {
             "type": "object",
             "required": [
@@ -19085,6 +19233,28 @@ const docTemplate = `{
                 }
             }
         },
+        "CreateImpersonationLinkRequest": {
+            "type": "object",
+            "required": [
+                "expiresInSeconds",
+                "redirectPath",
+                "targetUserID"
+            ],
+            "properties": {
+                "expiresInSeconds": {
+                    "type": "integer",
+                    "maximum": 3600,
+                    "minimum": 0
+                },
+                "redirectPath": {
+                    "type": "string",
+                    "maxLength": 512
+                },
+                "targetUserID": {
+                    "type": "integer"
+                }
+            }
+        },
         "CreateModelDisplayGroupRequest": {
             "type": "object",
             "required": [
@@ -19244,6 +19414,11 @@ const docTemplate = `{
                 "mode"
             ],
             "properties": {
+                "balanceDurationDays": {
+                    "type": "number",
+                    "maximum": 3650,
+                    "minimum": 0.1
+                },
                 "code": {
                     "type": "string",
                     "maxLength": 64,
@@ -19259,8 +19434,8 @@ const docTemplate = `{
                 },
                 "durationDays": {
                     "type": "integer",
-                    "maximum": 3660,
-                    "minimum": 0
+                    "maximum": 3650,
+                    "minimum": 1
                 },
                 "expiresAt": {
                     "type": "string",
@@ -19852,6 +20027,84 @@ const docTemplate = `{
                 }
             }
         },
+        "ExpiringCreditGrantDataResponse": {
+            "type": "object",
+            "required": [
+                "account",
+                "credit"
+            ],
+            "properties": {
+                "account": {
+                    "$ref": "#/definitions/BillingAccountResponse"
+                },
+                "credit": {
+                    "$ref": "#/definitions/ExpiringCreditResponse"
+                }
+            }
+        },
+        "ExpiringCreditResponse": {
+            "type": "object",
+            "required": [
+                "consumedAt",
+                "createdAt",
+                "createdByUserID",
+                "description",
+                "expiredAt",
+                "expiresAt",
+                "id",
+                "originalNanousd",
+                "originalUSD",
+                "remainingNanousd",
+                "remainingUSD",
+                "status",
+                "userID"
+            ],
+            "properties": {
+                "consumedAt": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": false
+                },
+                "createdAt": {
+                    "type": "string"
+                },
+                "createdByUserID": {
+                    "type": "integer"
+                },
+                "description": {
+                    "type": "string"
+                },
+                "expiredAt": {
+                    "type": "string",
+                    "x-nullable": true,
+                    "x-omitempty": false
+                },
+                "expiresAt": {
+                    "type": "string"
+                },
+                "id": {
+                    "type": "integer"
+                },
+                "originalNanousd": {
+                    "type": "integer"
+                },
+                "originalUSD": {
+                    "type": "number"
+                },
+                "remainingNanousd": {
+                    "type": "integer"
+                },
+                "remainingUSD": {
+                    "type": "number"
+                },
+                "status": {
+                    "type": "string"
+                },
+                "userID": {
+                    "type": "integer"
+                }
+            }
+        },
         "FileEmbeddingSkipResponse": {
             "type": "object",
             "required": [
@@ -20243,6 +20496,34 @@ const docTemplate = `{
                 }
             }
         },
+        "GrantExpiringCreditRequest": {
+            "type": "object",
+            "required": [
+                "creditUSD",
+                "durationDays",
+                "idempotencyKey"
+            ],
+            "properties": {
+                "creditUSD": {
+                    "type": "number"
+                },
+                "description": {
+                    "type": "string",
+                    "maxLength": 255
+                },
+                "durationDays": {
+                    "type": "number",
+                    "maximum": 3650,
+                    "minimum": 0.1,
+                    "example": 0.1
+                },
+                "idempotencyKey": {
+                    "type": "string",
+                    "maxLength": 128,
+                    "minLength": 8
+                }
+            }
+        },
         "GroupModelsResponse": {
             "type": "object",
             "required": [
@@ -20505,6 +20786,37 @@ const docTemplate = `{
                     "$ref": "#/definitions/IdentityProviderResponse"
                 },
                 "errorMsg": {
+                    "type": "string"
+                }
+            }
+        },
+        "ImpersonationLinkResponse": {
+            "type": "object",
+            "required": [
+                "expiresAt",
+                "path",
+                "redirectPath",
+                "targetUserID",
+                "targetUsername",
+                "url"
+            ],
+            "properties": {
+                "expiresAt": {
+                    "type": "string"
+                },
+                "path": {
+                    "type": "string"
+                },
+                "redirectPath": {
+                    "type": "string"
+                },
+                "targetUserID": {
+                    "type": "integer"
+                },
+                "targetUsername": {
+                    "type": "string"
+                },
+                "url": {
                     "type": "string"
                 }
             }
@@ -24997,6 +25309,7 @@ const docTemplate = `{
         "RedemptionCodeResponse": {
             "type": "object",
             "required": [
+                "balanceDurationSeconds",
                 "codeHint",
                 "createdAt",
                 "createdByUserID",
@@ -25017,6 +25330,9 @@ const docTemplate = `{
                 "updatedAt"
             ],
             "properties": {
+                "balanceDurationSeconds": {
+                    "type": "integer"
+                },
                 "code": {
                     "type": "string"
                 },
@@ -25132,6 +25448,7 @@ const docTemplate = `{
             "required": [
                 "balanceAfterNanousd",
                 "balanceBeforeNanousd",
+                "balanceDurationSeconds",
                 "codeDescription",
                 "codeHint",
                 "codeID",
@@ -25164,6 +25481,9 @@ const docTemplate = `{
                     "type": "integer",
                     "x-nullable": true,
                     "x-omitempty": false
+                },
+                "balanceDurationSeconds": {
+                    "type": "integer"
                 },
                 "codeDescription": {
                     "type": "string"

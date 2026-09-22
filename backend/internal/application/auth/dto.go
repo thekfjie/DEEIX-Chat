@@ -19,6 +19,15 @@ type LoginResult struct {
 	VerificationMethods     []SecurityVerificationMethod
 }
 
+type ImpersonationLinkResult struct {
+	Token          string
+	RedirectPath   string
+	ExpiresAt      time.Time
+	ActorUserID    uint
+	TargetUserID   uint
+	TargetUsername string
+}
+
 // MeResult 当前用户信息内部传输结构，不携带序列化标记。
 type MeResult struct {
 	User userview.UserView
