@@ -36,6 +36,9 @@ func (r *Repo) ReserveUsageBalance(ctx context.Context, input domainbilling.Usag
 		if err != nil {
 			return err
 		}
+		if _, err = expireDueExpiringCreditsForAccount(tx, account, time.Now()); err != nil {
+			return err
+		}
 		var existing model.UsageReservation
 		err = tx.Where("user_id = ? AND ref_no = ?", input.UserID, input.RefNo).First(&existing).Error
 		if err == nil {

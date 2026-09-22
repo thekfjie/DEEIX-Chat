@@ -34,7 +34,7 @@ type RedemptionCodeInput struct {
 	Mode           string
 	CreditUSD      float64
 	PlanID         uint
-	DurationDays   int
+	DurationDays   float64
 	MaxRedemptions *int
 	PerUserLimit   int
 	ExpiresAt      *time.Time
@@ -203,20 +203,21 @@ func (s *Service) CreateRedemptionCodes(ctx context.Context, actorUserID uint, i
 			return nil, encryptErr
 		}
 		item := &domainbilling.RedemptionCode{
-			CodeHash:        codeHash,
-			CodeEncrypted:   codeEncrypted,
-			CodeHint:        redemptionCodeHint(code),
-			Mode:            normalized.Mode,
-			RewardType:      normalized.RewardType,
-			CreditNanousd:   normalized.CreditNanousd,
-			PlanID:          normalized.PlanID,
-			DurationDays:    normalized.DurationDays,
-			MaxRedemptions:  copyIntPointer(normalized.MaxRedemptions),
-			PerUserLimit:    normalized.PerUserLimit,
-			Status:          domainbilling.RedemptionCodeStatusActive,
-			ExpiresAt:       normalized.ExpiresAt,
-			Description:     normalized.Description,
-			CreatedByUserID: actorUserID,
+			CodeHash:               codeHash,
+			CodeEncrypted:          codeEncrypted,
+			CodeHint:               redemptionCodeHint(code),
+			Mode:                   normalized.Mode,
+			RewardType:             normalized.RewardType,
+			CreditNanousd:          normalized.CreditNanousd,
+			PlanID:                 normalized.PlanID,
+			DurationDays:           normalized.DurationDays,
+			BalanceDurationSeconds: normalized.BalanceDurationSeconds,
+			MaxRedemptions:         copyIntPointer(normalized.MaxRedemptions),
+			PerUserLimit:           normalized.PerUserLimit,
+			Status:                 domainbilling.RedemptionCodeStatusActive,
+			ExpiresAt:              normalized.ExpiresAt,
+			Description:            normalized.Description,
+			CreatedByUserID:        actorUserID,
 		}
 		created, createErr := s.repo.CreateRedemptionCode(ctx, item)
 		if createErr != nil {
@@ -341,17 +342,18 @@ func (s *Service) RedeemCode(ctx context.Context, userID uint, code string) (*Re
 }
 
 type normalizedRedemptionCodeInput struct {
-	Code           string
-	Quantity       int
-	Mode           string
-	RewardType     string
-	CreditNanousd  int64
-	PlanID         uint
-	DurationDays   int
-	MaxRedemptions *int
-	PerUserLimit   int
-	ExpiresAt      *time.Time
-	Description    string
+	Code                   string
+	Quantity               int
+	Mode                   string
+	RewardType             string
+	CreditNanousd          int64
+	PlanID                 uint
+	DurationDays           int
+	BalanceDurationSeconds int64
+	MaxRedemptions         *int
+	PerUserLimit           int
+	ExpiresAt              *time.Time
+	Description            string
 }
 
 func (s *Service) normalizeRedemptionCodeInput(ctx context.Context, input RedemptionCodeInput) (normalizedRedemptionCodeInput, error) {
@@ -393,16 +395,21 @@ func (s *Service) normalizeRedemptionCodeInput(ctx context.Context, input Redemp
 		if input.CreditUSD <= 0 || math.IsNaN(input.CreditUSD) || math.IsInf(input.CreditUSD, 0) {
 			return normalizedRedemptionCodeInput{}, redemptionCodeValidationError("creditUSD", "credit")
 		}
+		balanceDurationSeconds, validDuration := fractionalDaysToSeconds(input.DurationDays, true)
+		if !validDuration {
+			return normalizedRedemptionCodeInput{}, redemptionCodeValidationError("durationDays", "duration")
+		}
 		return normalizedRedemptionCodeInput{
-			Code:           code,
-			Quantity:       quantity,
-			Mode:           mode,
-			RewardType:     domainbilling.RedemptionRewardTypeBalance,
-			CreditNanousd:  usdToNanousd(input.CreditUSD),
-			MaxRedemptions: maxRedemptions,
-			PerUserLimit:   perUserLimit,
-			ExpiresAt:      input.ExpiresAt,
-			Description:    strings.TrimSpace(input.Description),
+			Code:                   code,
+			Quantity:               quantity,
+			Mode:                   mode,
+			RewardType:             domainbilling.RedemptionRewardTypeBalance,
+			CreditNanousd:          usdToNanousd(input.CreditUSD),
+			BalanceDurationSeconds: balanceDurationSeconds,
+			MaxRedemptions:         maxRedemptions,
+			PerUserLimit:           perUserLimit,
+			ExpiresAt:              input.ExpiresAt,
+			Description:            strings.TrimSpace(input.Description),
 		}, nil
 	case domainbilling.RedemptionCodeModePeriod:
 		if input.PlanID == 0 {
@@ -418,10 +425,11 @@ func (s *Service) normalizeRedemptionCodeInput(ctx context.Context, input Redemp
 		if !plan.IsActive || strings.TrimSpace(plan.Code) == "free" {
 			return normalizedRedemptionCodeInput{}, redemptionCodeValidationError("planID", "plan")
 		}
-		durationDays := input.DurationDays
-		if durationDays <= 0 {
+		if input.DurationDays <= 0 || input.DurationDays > 3650 || math.IsNaN(input.DurationDays) ||
+			math.IsInf(input.DurationDays, 0) || math.Trunc(input.DurationDays) != input.DurationDays {
 			return normalizedRedemptionCodeInput{}, redemptionCodeValidationError("durationDays", "duration")
 		}
+		durationDays := int(input.DurationDays)
 		return normalizedRedemptionCodeInput{
 			Code:           code,
 			Quantity:       quantity,

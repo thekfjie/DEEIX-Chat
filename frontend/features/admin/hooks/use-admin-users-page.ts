@@ -12,6 +12,7 @@ import {
   createAdminUser,
   deleteAdminUser,
   getAdminBillingConfig,
+  grantAdminExpiringCredit,
   listAdminBillingPlans,
   patchAdminUser,
   resetAdminUserPassword,
@@ -175,6 +176,8 @@ function createEditPayload(user: AdminUserDTO, fallbackSubscriptionTier = "free"
     subscriptionTier,
     subscriptionExpiresAt: resolveSubscriptionExpiryInputValue(user.subscriptionExpiresAt),
     billingBalanceUSD: String(user.billingBalanceUSD ?? 0),
+    expiringCreditUSD: "",
+    expiringCreditDurationDays: "2",
     profilePreferences: user.profilePreferences,
     reason: "",
   };
@@ -268,6 +271,8 @@ export function useAdminUsersPage({
     subscriptionTier: "free",
     subscriptionExpiresAt: "",
     billingBalanceUSD: "0",
+    expiringCreditUSD: "",
+    expiringCreditDurationDays: "2",
     profilePreferences: "",
     reason: "",
   });
@@ -560,6 +565,10 @@ export function useAdminUsersPage({
     const nextLocale = editPayload.locale.trim() || "en-US";
     const nextSubscriptionTier = editPayload.subscriptionTier.trim();
     const nextBillingBalance = Number(editPayload.billingBalanceUSD);
+    const expiringCreditRequested = editPayload.expiringCreditUSD.trim() !== "";
+    const expiringCreditUSD = Number(editPayload.expiringCreditUSD);
+    const roundedExpiringCreditUSD = roundBillingBalance(expiringCreditUSD);
+    const expiringCreditDurationDays = Number(editPayload.expiringCreditDurationDays);
     const nextProfilePreferences = editPayload.profilePreferences.trim();
     const patchPayload: AdminUserPatchPayload = {};
 
@@ -637,7 +646,19 @@ export function useAdminUsersPage({
       return;
     }
 
-    if (!hasPatchChanges(patchPayload) && !billingBalanceChanged) {
+    if (
+      expiringCreditRequested &&
+      (!Number.isFinite(expiringCreditUSD) ||
+        roundedExpiringCreditUSD <= 0 ||
+        !Number.isFinite(expiringCreditDurationDays) ||
+        expiringCreditDurationDays < 0.1 ||
+        expiringCreditDurationDays > 3650)
+    ) {
+      toast.error(t("toast.editFailed"), { description: t("validation.invalidExpiringCredit") });
+      return;
+    }
+
+    if (!hasPatchChanges(patchPayload) && !billingBalanceChanged && !expiringCreditRequested) {
       setEditDialogTarget(null);
       return;
     }
@@ -660,6 +681,18 @@ export function useAdminUsersPage({
         const response = await updateAdminBillingAccountBalance(token, editDialogTarget.id, {
           balanceUSD: roundBillingBalance(nextBillingBalance),
           description: t("toast.balanceAdjustmentDescription"),
+        });
+        nextUser = {
+          ...nextUser,
+          billingBalanceUSD: response.account.balanceUSD,
+          billingAccountStatus: response.account.status,
+        };
+      }
+      if (expiringCreditRequested) {
+        const response = await grantAdminExpiringCredit(token, editDialogTarget.id, {
+          creditUSD: roundedExpiringCreditUSD,
+          durationDays: expiringCreditDurationDays,
+          description: t("toast.expiringCreditDescription", { days: expiringCreditDurationDays }),
         });
         nextUser = {
           ...nextUser,

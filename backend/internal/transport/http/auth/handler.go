@@ -4,12 +4,14 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
 
 	appauth "github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/auth"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/application/user"
+	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/repository"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/shared/response"
 	"github.com/DEEIX-AI/DEEIX-Chat/backend/internal/transport/http/middleware"
 	"github.com/gin-gonic/gin"
@@ -94,6 +96,41 @@ func isHTTPSRequest(c *gin.Context) bool {
 
 func (h *Handler) shouldUseSecureCookie(c *gin.Context) bool {
 	return isHTTPSRequest(c) || (h.service != nil && h.service.ShouldUseSecureCookies())
+}
+
+func buildImpersonationFrontendPath(token string, redirectPath string) string {
+	values := url.Values{}
+	values.Set("token", token)
+	if strings.TrimSpace(redirectPath) != "" {
+		values.Set("next", strings.TrimSpace(redirectPath))
+	}
+	return "/auth/impersonate?" + values.Encode()
+}
+
+func requestOrigin(c *gin.Context) string {
+	host := firstForwardedValue(c.GetHeader("X-Forwarded-Host"))
+	if host == "" && c.Request != nil {
+		host = strings.TrimSpace(c.Request.Host)
+	}
+	if host == "" {
+		return ""
+	}
+	proto := firstForwardedValue(c.GetHeader("X-Forwarded-Proto"))
+	if proto == "" {
+		if isHTTPSRequest(c) {
+			proto = "https"
+		} else {
+			proto = "http"
+		}
+	}
+	return proto + "://" + host
+}
+
+func firstForwardedValue(value string) string {
+	if idx := strings.IndexByte(value, ','); idx >= 0 {
+		value = value[:idx]
+	}
+	return strings.TrimSpace(value)
 }
 
 // LoginOptions godoc
@@ -728,6 +765,73 @@ func (h *Handler) Login(c *gin.Context) {
 			UserAgent:  auditCtx.UserAgent,
 			Detail:     map[string]string{"event": "user_login"},
 		})
+	}
+
+	h.writeRefreshTokenCookie(c, result)
+	response.Success(c, toLoginResponse(result))
+}
+
+// CreateImpersonationLink 生成管理员测试登录链接。
+func (h *Handler) CreateImpersonationLink(c *gin.Context) {
+	var req CreateImpersonationLinkRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequestBody(c, err)
+		return
+	}
+
+	result, err := h.service.CreateImpersonationLink(
+		c.Request.Context(),
+		middleware.MustUserID(c),
+		req.TargetUserID,
+		req.ExpiresInSeconds,
+		req.RedirectPath,
+		middleware.MustRequestID(c),
+		middleware.ResolveSessionAuditContext(c),
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, appauth.ErrImpersonationPermissionDenied):
+			response.Error(c, http.StatusForbidden, "impersonation permission denied")
+		case errors.Is(err, appauth.ErrImpersonationTargetNotAllowed):
+			response.Error(c, http.StatusConflict, "impersonation target not allowed")
+		case errors.Is(err, repository.ErrNotFound), errors.Is(err, user.ErrUserNotFound):
+			response.Error(c, http.StatusNotFound, "user not found")
+		default:
+			response.Error(c, http.StatusInternalServerError, "create impersonation link failed")
+		}
+		return
+	}
+
+	path := buildImpersonationFrontendPath(result.Token, result.RedirectPath)
+	response.Success(c, toImpersonationLinkResponse(result, path, requestOrigin(c)))
+}
+
+// ConsumeImpersonationToken 消费管理员测试登录票据并创建普通登录会话。
+func (h *Handler) ConsumeImpersonationToken(c *gin.Context) {
+	var req ConsumeImpersonationTokenRequest
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.InvalidRequestBody(c, err)
+		return
+	}
+
+	result, err := h.service.ConsumeImpersonationToken(
+		c.Request.Context(),
+		req.Token,
+		middleware.MustRequestID(c),
+		middleware.ResolveSessionAuditContext(c),
+	)
+	if err != nil {
+		switch {
+		case errors.Is(err, appauth.ErrInvalidImpersonationToken):
+			response.Error(c, http.StatusUnauthorized, "invalid impersonation token")
+		case errors.Is(err, appauth.ErrImpersonationPermissionDenied):
+			response.Error(c, http.StatusForbidden, "impersonation permission denied")
+		case errors.Is(err, appauth.ErrImpersonationTargetNotAllowed):
+			response.Error(c, http.StatusForbidden, "impersonation target not allowed")
+		default:
+			response.Error(c, http.StatusInternalServerError, "consume impersonation token failed")
+		}
+		return
 	}
 
 	h.writeRefreshTokenCookie(c, result)

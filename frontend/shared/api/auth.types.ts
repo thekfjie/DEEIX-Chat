@@ -26,6 +26,15 @@ export type LoginData = Omit<LoginResponse, "user" | "verificationMethods"> & {
   verificationMethods?: SecurityVerificationMethod[];
 };
 
+export type ImpersonationLinkData = {
+  url: string;
+  path: string;
+  expiresAt: string;
+  redirectPath: string;
+  targetUserID: number;
+  targetUsername: string;
+};
+
 export type TwoFactorStatusData = {
   available: boolean;
   totpEnabled: boolean;

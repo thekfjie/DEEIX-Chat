@@ -110,8 +110,8 @@ export function formatBillingDisplayBalanceFromUSD(value: number, options: Billi
   const symbol = billingCurrencySymbol(resolveEffectiveBillingDisplayCurrency(options));
   const sign = amount < 0 ? "-" : "";
   return `${sign}${symbol}${Math.abs(amount).toLocaleString("en-US", {
-    minimumFractionDigits: 6,
-    maximumFractionDigits: 6,
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
   })}`;
 }
 

@@ -51,7 +51,8 @@ type UserBillingAccountSnapshot struct {
 
 // Service 封装计费业务能力。
 type Service struct {
-	repo repository.BillingRepository
+	repo               repository.BillingRepository
+	expiringCreditRepo repository.ExpiringCreditRepository
 
 	publicPricingMu               sync.RWMutex
 	publicPricingByModel          map[string]PublicModelPricing
@@ -346,13 +347,47 @@ type BillingAccountBalanceInput struct {
 	Description string
 }
 
+// ExpiringCreditGrantInput 定义管理员发放限时额度的入参。
+type ExpiringCreditGrantInput struct {
+	UserID          uint
+	CreditUSD       float64
+	DurationDays    float64
+	CreatedByUserID uint
+	RefNo           string
+	Description     string
+}
+
 // NewService 创建服务。
 func NewService(repo repository.BillingRepository) *Service {
 	service := &Service{repo: repo}
+	if expiringRepo, ok := repo.(repository.ExpiringCreditRepository); ok {
+		service.expiringCreditRepo = expiringRepo
+	}
 	if counter, ok := repo.(permissionGroupPlanCounter); ok {
 		service.permissionGroupPlanCounter = counter
 	}
 	return service
+}
+
+// StartBackgroundWorkers 启动限时额度到期回收任务。
+func (s *Service) StartBackgroundWorkers(ctx context.Context) {
+	if s == nil || s.expiringCreditRepo == nil {
+		return
+	}
+	go func() {
+		const sweepInterval = time.Minute
+		_, _ = s.expiringCreditRepo.ExpireDueExpiringCredits(ctx, time.Now(), 1000)
+		ticker := time.NewTicker(sweepInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case now := <-ticker.C:
+				_, _ = s.expiringCreditRepo.ExpireDueExpiringCredits(ctx, now, 1000)
+			}
+		}
+	}()
 }
 
 // CountPlansWithPermissionGroup 返回绑定指定权限组的套餐数量。
@@ -2721,6 +2756,46 @@ func (s *Service) SetBillingAccountBalance(ctx context.Context, input BillingAcc
 		return nil, ErrPaymentRequired
 	}
 	return s.repo.SetBillingAccountBalance(ctx, input.UserID, usdToNanousd(input.BalanceUSD), input.RefNo, input.Description)
+}
+
+// GrantExpiringCredit 管理员发放一笔到期自动回收剩余值的限时额度。
+func (s *Service) GrantExpiringCredit(ctx context.Context, input ExpiringCreditGrantInput) (*domainbilling.ExpiringCredit, *domainbilling.BillingAccount, error) {
+	durationSeconds, validDuration := fractionalDaysToSeconds(input.DurationDays, false)
+	if s.expiringCreditRepo == nil || input.UserID == 0 || input.CreatedByUserID == 0 || !validDuration ||
+		input.CreditUSD <= 0 || math.IsNaN(input.CreditUSD) || math.IsInf(input.CreditUSD, 0) {
+		return nil, nil, repository.ErrInvalidInput
+	}
+	mode, err := s.repo.GetBillingMode(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if mode != "usage" && mode != "period" {
+		return nil, nil, ErrPaymentRequired
+	}
+	expiresAt := time.Now().Add(time.Duration(durationSeconds) * time.Second)
+	return s.expiringCreditRepo.GrantExpiringCredit(
+		ctx,
+		input.UserID,
+		usdToNanousd(input.CreditUSD),
+		expiresAt,
+		input.CreatedByUserID,
+		input.RefNo,
+		input.Description,
+	)
+}
+
+func fractionalDaysToSeconds(days float64, allowZero bool) (int64, bool) {
+	if math.IsNaN(days) || math.IsInf(days, 0) || days < 0 || days > 3650 {
+		return 0, false
+	}
+	if days == 0 {
+		return 0, allowZero
+	}
+	if days < 0.1 {
+		return 0, false
+	}
+	seconds := int64(math.Round(days * 24 * 60 * 60))
+	return seconds, seconds > 0
 }
 
 func toBillingAccountView(account *domainbilling.BillingAccount) *BillingAccountView {

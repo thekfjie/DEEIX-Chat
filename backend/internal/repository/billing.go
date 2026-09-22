@@ -56,6 +56,12 @@ type BillingRepository interface {
 	SumBillableNanousd(ctx context.Context, userID uint, startAt time.Time, endAt time.Time) (int64, error)
 }
 
+// ExpiringCreditRepository 提供限时额度能力；独立接口避免扩大所有计费测试桩。
+type ExpiringCreditRepository interface {
+	GrantExpiringCredit(ctx context.Context, userID uint, amountNanousd int64, expiresAt time.Time, createdByUserID uint, refNo string, description string) (*domainbilling.ExpiringCredit, *domainbilling.BillingAccount, error)
+	ExpireDueExpiringCredits(ctx context.Context, now time.Time, limit int) (int64, error)
+}
+
 // RedemptionCodeListFilter 描述管理员兑换码列表筛选条件。
 type RedemptionCodeListFilter struct {
 	Mode         string
