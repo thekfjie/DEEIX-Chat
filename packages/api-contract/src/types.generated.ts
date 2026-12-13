@@ -1150,7 +1150,8 @@ export interface CreateRedemptionCodeRequest {
   description?: string;
   /**
    * @min 0
-   * @max 3660
+   * @max 3650
+   * @example 0.1
    */
   durationDays?: number;
   expiresAt?: string | null;
@@ -1362,6 +1363,27 @@ export interface Envelope {
   requestId?: string;
 }
 
+export interface ExpiringCreditGrantDataResponse {
+  account: BillingAccountResponse;
+  credit: ExpiringCreditResponse;
+}
+
+export interface ExpiringCreditResponse {
+  consumedAt: string | null;
+  createdAt: string;
+  createdByUserID: number;
+  description: string;
+  expiredAt: string | null;
+  expiresAt: string;
+  id: number;
+  originalNanousd: number;
+  originalUSD: number;
+  remainingNanousd: number;
+  remainingUSD: number;
+  status: string;
+  userID: number;
+}
+
 export interface FileListResponse {
   quota: StorageQuotaResponse;
   results: FileObjectResponse[];
@@ -1407,6 +1429,18 @@ export interface FileUploadResponse {
   file: FileObjectResponse;
   quota: StorageQuotaResponse;
   reused: boolean;
+}
+
+export interface GrantExpiringCreditRequest {
+  creditUSD: number;
+  /** @maxLength 255 */
+  description?: string;
+  /**
+   * @min 0.1
+   * @max 3650
+   * @example 0.1
+   */
+  durationDays: number;
 }
 
 export interface GroupModelsResponse {
@@ -4164,6 +4198,25 @@ export namespace Admin {
     export type RequestBody = UpdateBillingAccountBalanceRequest;
     export type RequestHeaders = {};
     export type ResponseBody = BillingAccountResponseDoc;
+  }
+
+  /**
+   * @description 发放指定美元额度；消费优先使用最早到期批次，到期后自动回收未使用部分
+   * @tags admin-billing
+   * @name BillingAccountsExpiringCreditsCreate
+   * @summary 管理员发放限时额度
+   * @request POST:/admin/billing/accounts/{user_id}/expiring-credits
+   * @secure
+   */
+  export namespace BillingAccountsExpiringCreditsCreate {
+    export type RequestParams = {
+      /** 用户ID */
+      userId: number;
+    };
+    export type RequestQuery = {};
+    export type RequestBody = GrantExpiringCreditRequest;
+    export type RequestHeaders = {};
+    export type ResponseBody = ExpiringCreditGrantDataResponse;
   }
 
   /**

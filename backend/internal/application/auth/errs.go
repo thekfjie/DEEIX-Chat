@@ -55,6 +55,12 @@ var (
 	ErrPasswordResetFailed = errors.New("password reset failed")
 	// ErrProviderEmailConflict 表示第三方身份邮箱已存在但不能安全自动合并。
 	ErrProviderEmailConflict = errors.New("provider email conflict")
+	// ErrInvalidImpersonationToken 表示管理员测试登录票据无效、已过期或已使用。
+	ErrInvalidImpersonationToken = errors.New("invalid impersonation token")
+	// ErrImpersonationPermissionDenied 表示当前管理员无权生成测试登录票据。
+	ErrImpersonationPermissionDenied = errors.New("impersonation permission denied")
+	// ErrImpersonationTargetNotAllowed 表示目标用户状态或角色不允许被测试登录。
+	ErrImpersonationTargetNotAllowed = errors.New("impersonation target not allowed")
 )
 
 // IdentityProviderDeleteConflictError 携带身份源删除冲突的受影响用户数量。

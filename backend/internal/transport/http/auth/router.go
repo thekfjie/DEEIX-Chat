@@ -12,6 +12,7 @@ func (m *Module) RegisterPublicRoutes(api *gin.RouterGroup) {
 	api.POST("/auth/register/email/complete", m.Handler.CompleteEmailRegistration)
 	api.POST("/auth/password/reset/start", m.Handler.StartPasswordReset)
 	api.POST("/auth/password/reset/complete", m.Handler.CompletePasswordReset)
+	api.POST("/auth/impersonation/consume", m.Handler.ConsumeImpersonationToken)
 	api.POST("/auth/refresh", m.Handler.RefreshToken)
 	api.GET("/auth/providers/:slug/start", m.Handler.StartProviderLogin)
 	api.POST("/auth/providers/:slug/authorize", m.Handler.StartProviderAuthBridge)
@@ -55,6 +56,7 @@ func (m *Module) RegisterProtectedRoutes(authRequired *gin.RouterGroup) {
 
 func (m *Module) RegisterAdminRoutes(adminGroup *gin.RouterGroup) {
 	adminGroup.GET("/auth/providers", m.Handler.ListIdentityProviders)
+	adminGroup.POST("/auth/impersonation-links", m.Handler.CreateImpersonationLink)
 	adminGroup.POST("/auth/providers", m.Handler.CreateIdentityProvider)
 	adminGroup.PATCH("/auth/provider-order", m.Handler.ReorderIdentityProviders)
 	adminGroup.PATCH("/auth/providers/:provider_id", m.Handler.UpdateIdentityProvider)

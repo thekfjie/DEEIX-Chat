@@ -139,6 +139,23 @@ type AuthEvent struct {
 	UpdatedAt  time.Time
 }
 
+// ImpersonationToken 表示管理员生成的一次性测试登录票据。
+type ImpersonationToken struct {
+	ID           uint
+	TokenHash    string
+	ActorUserID  uint
+	TargetUserID uint
+	RedirectPath string
+	ExpiresAt    time.Time
+	ConsumedAt   *time.Time
+	ConsumeIP    string
+	ConsumeUA    string
+	ConsumeReqID string
+	LoginSession string
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 // ContactVerification 表示邮箱/手机号验证请求。
 type ContactVerification struct {
 	ID           uint

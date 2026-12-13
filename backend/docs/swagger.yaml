@@ -2723,9 +2723,10 @@ definitions:
         maxLength: 255
         type: string
       durationDays:
-        maximum: 3660
+        example: 0.1
+        maximum: 3650
         minimum: 0
-        type: integer
+        type: number
       expiresAt:
         type: string
         x-nullable: true
@@ -3082,6 +3083,63 @@ definitions:
     - data
     - errorMsg
     type: object
+  ExpiringCreditGrantDataResponse:
+    properties:
+      account:
+        $ref: '#/definitions/BillingAccountResponse'
+      credit:
+        $ref: '#/definitions/ExpiringCreditResponse'
+    required:
+    - account
+    - credit
+    type: object
+  ExpiringCreditResponse:
+    properties:
+      consumedAt:
+        type: string
+        x-nullable: true
+        x-omitempty: false
+      createdAt:
+        type: string
+      createdByUserID:
+        type: integer
+      description:
+        type: string
+      expiredAt:
+        type: string
+        x-nullable: true
+        x-omitempty: false
+      expiresAt:
+        type: string
+      id:
+        type: integer
+      originalNanousd:
+        type: integer
+      originalUSD:
+        type: number
+      remainingNanousd:
+        type: integer
+      remainingUSD:
+        type: number
+      status:
+        type: string
+      userID:
+        type: integer
+    required:
+    - consumedAt
+    - createdAt
+    - createdByUserID
+    - description
+    - expiredAt
+    - expiresAt
+    - id
+    - originalNanousd
+    - originalUSD
+    - remainingNanousd
+    - remainingUSD
+    - status
+    - userID
+    type: object
   FileListResponse:
     properties:
       quota:
@@ -3203,6 +3261,22 @@ definitions:
     - file
     - quota
     - reused
+    type: object
+  GrantExpiringCreditRequest:
+    properties:
+      creditUSD:
+        type: number
+      description:
+        maxLength: 255
+        type: string
+      durationDays:
+        example: 0.1
+        maximum: 3650
+        minimum: 0.1
+        type: number
+    required:
+    - creditUSD
+    - durationDays
     type: object
   GroupModelsResponse:
     properties:
@@ -6007,7 +6081,7 @@ definitions:
       description:
         type: string
       durationDays:
-        type: integer
+        type: number
       expiresAt:
         type: string
         x-nullable: true
@@ -9282,6 +9356,39 @@ paths:
       security:
       - BearerAuth: []
       summary: 管理员设置用户按量余额
+      tags:
+      - admin-billing
+  /admin/billing/accounts/{user_id}/expiring-credits:
+    post:
+      consumes:
+      - application/json
+      description: 发放指定美元额度；消费优先使用最早到期批次，到期后自动回收未使用部分
+      parameters:
+      - description: 用户ID
+        in: path
+        name: user_id
+        required: true
+        type: integer
+      - description: 限时额度
+        in: body
+        name: body
+        required: true
+        schema:
+          $ref: '#/definitions/GrantExpiringCreditRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/ExpiringCreditGrantDataResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/BillingErrorDoc'
+      security:
+      - BearerAuth: []
+      summary: 管理员发放限时额度
       tags:
       - admin-billing
   /admin/billing/config:

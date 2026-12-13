@@ -153,6 +153,8 @@
     "editAvatarAria": "Edit {name}'s avatar",
     "editUserAria": "View or edit user {username}",
     "editUser": "Edit",
+    "copyImpersonationLinkAria": "Copy test sign-in link for user {username}",
+    "copyImpersonationLink": "Copy test sign-in link",
     "empty": "No users"
   },
   "avatar": {
@@ -226,6 +228,9 @@
     "reason": "Reason",
     "reasonPlaceholder": "Record the reason for this status change (optional)",
     "accountBalance": "Account balance (USD)",
+    "expiringCreditAmount": "New expiring credit (USD)",
+    "expiringCreditDays": "Valid for (days)",
+    "expiringCreditHelp": "Credited immediately on save. Decimal durations are supported (for example, 0.1 day). Usage consumes the earliest-expiring credit first, and any unused amount is reclaimed at expiration. Leave the amount blank to skip.",
     "billingStatus": "Billing status",
     "twoFactor": "Two-factor authentication",
     "twoFactorEnabled": "Enabled (recovery codes {count})",
@@ -244,6 +249,7 @@
     "invalidSubscriptionExpiry": "Enter a valid subscription expiration time.",
     "selectSubscriptionPlan": "Select a subscription plan.",
     "invalidUsageBalance": "Enter a valid usage balance.",
+    "invalidExpiringCredit": "Enter an expiring credit greater than 0 and a duration from 0.1 to 3650 days; decimals are supported.",
     "passwordMinLength": "The new password must be at least 8 characters and not digits only.",
     "usernameLength": "Username must be 3-16 characters.",
     "displayNameLength": "Display name must be 3-16 characters."
@@ -260,7 +266,11 @@
     "avatarUpdateFailed": "Failed to update avatar",
     "editFailed": "Failed to edit user",
     "balanceAdjustmentDescription": "Balance set by an administrator in user management",
+    "expiringCreditDescription": "Administrator granted a {days}-day expiring credit",
     "userUpdated": "User updated",
+    "impersonationLinkCopied": "Test sign-in link copied",
+    "impersonationLinkExpires": "The link is valid for 10 minutes and can be used once.",
+    "impersonationLinkFailed": "Failed to create test sign-in link",
     "resetPasswordFailed": "Failed to reset password",
     "passwordReset": "Password reset",
     "twoFactorReset": "Two-factor authentication reset",

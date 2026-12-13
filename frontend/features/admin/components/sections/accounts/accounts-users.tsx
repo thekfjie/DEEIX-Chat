@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import dynamic from "next/dynamic";
-import { Database, Globe, Plus, Settings, ShieldCheck, ShieldX, Trash2, Upload, UserCheck, WalletCards } from "lucide-react";
+import { Database, Globe, KeyRound, Plus, Settings, ShieldCheck, ShieldX, Trash2, Upload, UserCheck, WalletCards } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -44,11 +44,13 @@ import {
 import { useVirtualTableRows, VirtualTablePaddingRow } from "@/components/ui/virtual-table";
 import { importOpenWebUIUsers } from "@/features/admin/api";
 import type { ImportOpenWebUIUsersData, ImportOpenWebUIUsersRequest } from "@/features/admin/api/admin.types";
+import { createImpersonationLink } from "@/shared/api/auth";
 import { resolveAvatarImageSrc } from "@/shared/lib/avatar";
 import { useAuthSession } from "@/shared/auth/auth-session-context";
 import { resolveAccessToken } from "@/shared/auth/resolve-access-token";
 import { useDialogSnapshot } from "@/shared/hooks/use-dialog-snapshot";
 import { TimeZoneSelect } from "@/shared/components/time-zone-select";
+import { writeClipboardText } from "@/shared/lib/clipboard";
 import type { AdminUserDTO, AdminUserRole, AdminUserStatus } from "@/features/admin/api/admin.types";
 import type { AdminBillingMode } from "@/features/admin/api/billing.types";
 import type { BillingDisplayOptions } from "@/shared/lib/billing-display";
@@ -224,6 +226,8 @@ type UserTableRowProps = {
   actionUserID: number | null;
   roleOptions: AdminUserRole[];
   canManage: boolean;
+  canCreateImpersonationLink: boolean;
+  impersonationPending: boolean;
   onToggleSelectedUser: (userID: number, checked: boolean) => void;
   onInlinePatch: (
     item: AdminUserDTO,
@@ -232,6 +236,7 @@ type UserTableRowProps = {
   ) => Promise<void>;
   onOpenAvatar: (user: AdminUserDTO) => void;
   onOpenEdit: (user: AdminUserDTO) => void;
+  onCopyImpersonationLink: (user: AdminUserDTO) => void;
 };
 
 const UserTableRow = React.memo(function UserTableRow({
@@ -245,10 +250,13 @@ const UserTableRow = React.memo(function UserTableRow({
   actionUserID,
   roleOptions,
   canManage,
+  canCreateImpersonationLink,
+  impersonationPending,
   onToggleSelectedUser,
   onInlinePatch,
   onOpenAvatar,
   onOpenEdit,
+  onCopyImpersonationLink,
 }: UserTableRowProps) {
   const t = useTranslations("adminUsers");
   const locale = useLocale();
@@ -386,8 +394,22 @@ const UserTableRow = React.memo(function UserTableRow({
         </div>
       </TableCell>
       <TableCell className="whitespace-nowrap text-muted-foreground">{formatDateTime(item.lastActiveAt || item.lastLoginAt, locale)}</TableCell>
-      <TableCell className="w-[56px] py-1.5 whitespace-nowrap" stickyEnd>
-        <div className="flex h-7 items-center justify-end">
+      <TableCell className="w-[88px] py-1.5 whitespace-nowrap" stickyEnd>
+        <div className="flex h-7 items-center justify-end gap-1">
+          {canCreateImpersonationLink ? (
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              className="text-muted-foreground shadow-none"
+              onClick={() => onCopyImpersonationLink(item)}
+              disabled={disabled || item.status !== "active" || item.role === "superadmin" || impersonationPending}
+              aria-label={t("table.copyImpersonationLinkAria", { username: item.username })}
+              title={t("table.copyImpersonationLink")}
+            >
+              {impersonationPending ? <Spinner className="size-3.5" /> : <KeyRound className="size-3.5 stroke-1" />}
+            </Button>
+          ) : null}
           <Button
             type="button"
             size="icon-sm"
@@ -530,6 +552,7 @@ export function AccountsUsers({
   const [openWebUIImportOpen, setOpenWebUIImportOpen] = React.useState(false);
   const [openWebUIImportPending, setOpenWebUIImportPending] = React.useState(false);
   const [openWebUIImportResult, setOpenWebUIImportResult] = React.useState<ImportOpenWebUIUsersData | null>(null);
+  const [impersonationUserID, setImpersonationUserID] = React.useState<number | null>(null);
   const bulkConfirmOpen = bulkConfirmAction !== null;
   const hasSelectableFilteredItems = React.useMemo(
     () => filteredItems.some(canManageUser),
@@ -590,6 +613,27 @@ export function AccountsUsers({
       toast.error(t("importOpenWebUI.toastFailed"), { description: resolveAdminErrorMessage(error) });
     } finally {
       setOpenWebUIImportPending(false);
+    }
+  }
+
+  async function handleCopyImpersonationLink(user: AdminUserDTO) {
+    if (viewer?.role !== "superadmin" || user.role === "superadmin" || user.status !== "active" || impersonationUserID !== null) {
+      return;
+    }
+    setImpersonationUserID(user.id);
+    try {
+      const token = await resolveAccessToken();
+      if (!token) {
+        toast.error(t("toast.sessionExpired"), { description: t("toast.signInAgain") });
+        return;
+      }
+      const result = await createImpersonationLink(token, user.id, { redirectPath: "/chat" });
+      await writeClipboardText(result.url);
+      toast.success(t("toast.impersonationLinkCopied"), { description: t("toast.impersonationLinkExpires") });
+    } catch (error) {
+      toast.error(t("toast.impersonationLinkFailed"), { description: resolveAdminErrorMessage(error) });
+    } finally {
+      setImpersonationUserID(null);
     }
   }
 
@@ -817,7 +861,7 @@ export function AccountsUsers({
                 <TableHead className="text-center">2FA</TableHead>
                 <TableHead>{t("fields.timezone")}</TableHead>
                 <TableHead>{t("fields.lastActive")}</TableHead>
-                <TableHead className="w-[56px]" stickyEnd />
+                <TableHead className="w-[88px]" stickyEnd />
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -839,10 +883,13 @@ export function AccountsUsers({
                       actionUserID={actionUserID}
                       roleOptions={roleOptions}
                       canManage={canManageUser(item)}
+                      canCreateImpersonationLink={viewer?.role === "superadmin"}
+                      impersonationPending={impersonationUserID === item.id}
                       onToggleSelectedUser={handleToggleSelectedUser}
                       onInlinePatch={handleInlineUserPatch}
                       onOpenAvatar={handleOpenAvatarDialog}
                       onOpenEdit={handleOpenEditDialog}
+                      onCopyImpersonationLink={handleCopyImpersonationLink}
                     />
                   ))
                 : null}

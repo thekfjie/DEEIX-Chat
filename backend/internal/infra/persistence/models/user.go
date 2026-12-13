@@ -171,6 +171,25 @@ func (UserAuthEvent) TableName() string {
 	return "identity_auth_events"
 }
 
+// UserImpersonationToken stores short-lived one-time admin test login tickets.
+type UserImpersonationToken struct {
+	BaseModel
+	TokenHash    string     `gorm:"size:64;not null;uniqueIndex:idx_identity_impersonation_tokens_hash;comment:登录票据哈希"`
+	ActorUserID  uint       `gorm:"not null;default:0;index:idx_identity_impersonation_tokens_actor;comment:生成票据的管理员ID"`
+	TargetUserID uint       `gorm:"not null;default:0;index:idx_identity_impersonation_tokens_target;comment:目标用户ID"`
+	RedirectPath string     `gorm:"size:512;not null;default:'/chat';comment:消费后前端跳转路径"`
+	ExpiresAt    time.Time  `gorm:"not null;index:idx_identity_impersonation_tokens_expires_at;comment:过期时间"`
+	ConsumedAt   *time.Time `gorm:"index:idx_identity_impersonation_tokens_consumed_at;comment:消费时间"`
+	ConsumeIP    string     `gorm:"size:64;not null;default:'';comment:消费IP"`
+	ConsumeUA    string     `gorm:"size:512;not null;default:'';comment:消费User-Agent"`
+	ConsumeReqID string     `gorm:"size:64;not null;default:'';comment:消费请求ID"`
+	LoginSession string     `gorm:"size:64;not null;default:'';comment:消费后创建的会话ID"`
+}
+
+func (UserImpersonationToken) TableName() string {
+	return "identity_impersonation_tokens"
+}
+
 // AuthIdentityProvider 存储企业登录身份源配置。
 type AuthIdentityProvider struct {
 	BaseModel

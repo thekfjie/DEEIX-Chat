@@ -78,7 +78,7 @@ function createRedemptionFormState(mode: AdminBillingMode, planID = ""): Redempt
     mode: mode === "period" ? "period" : "usage",
     creditUSD: "20",
     planID,
-    durationDays: "30",
+    durationDays: mode === "period" ? "30" : "",
     maxRedemptions: "1",
     perUserLimit: "1",
     expiresAt: "",
@@ -99,7 +99,7 @@ function redemptionFormFromCode(item: AdminRedemptionCodeDTO): RedemptionFormSta
     mode: item.mode === "period" ? "period" : "usage",
     creditUSD: String(item.creditUSD || 0),
     planID: item.planID ? String(item.planID) : "",
-    durationDays: String(item.durationDays || 0),
+    durationDays: item.durationDays > 0 ? String(item.durationDays) : "",
     maxRedemptions: item.maxRedemptions == null ? "" : String(item.maxRedemptions),
     perUserLimit: String(item.perUserLimit || 1),
     expiresAt: redemptionExpiresFormValue(item.expiresAt),
@@ -123,6 +123,14 @@ function parseOptionalPositiveInt(value: string): number | null | undefined {
 function parseRequiredPositiveInt(value: string): number | undefined {
   const parsed = parseOptionalPositiveInt(value);
   return parsed && parsed > 0 ? parsed : undefined;
+}
+
+function parseOptionalCreditDurationDays(value: string): number | null | undefined {
+  const text = value.trim();
+  if (!text) return null;
+  const parsed = Number(text);
+  if (!Number.isFinite(parsed) || parsed < 0.1) return undefined;
+  return parsed;
 }
 
 function isRedemptionCodeFormatValid(value: string): boolean {
@@ -644,12 +652,17 @@ export function BillingRedemptionSection({ plans, billingMode, loading }: Billin
       const data = redemptionForm.mode === "usage"
         ? await (async () => {
           const creditUSD = Number(redemptionForm.creditUSD);
+          const durationDays = parseOptionalCreditDurationDays(redemptionForm.durationDays);
           if (!Number.isFinite(creditUSD) || creditUSD <= 0) {
             throw new Error(t("toast.redemptionInvalidCredit"));
+          }
+          if (durationDays === undefined || (durationDays !== null && durationDays > 3650)) {
+            throw new Error(t("toast.redemptionInvalidCreditDuration"));
           }
           return createAdminRedemptionCodes(token, {
             ...payload,
             creditUSD,
+            durationDays: durationDays ?? 0,
           });
         })()
         : await (async () => {
@@ -682,6 +695,9 @@ export function BillingRedemptionSection({ plans, billingMode, loading }: Billin
     if (item.mode === "period") {
       const planLabel = planNameByID.get(item.planID) || t("redemption.unknownPlan");
       return t("redemption.periodReward", { plan: planLabel, days: item.durationDays || 0 });
+    }
+    if (item.durationDays > 0) {
+      return t("redemption.usageRewardExpiring", { amount: formatCreditUSD(item.creditUSD), days: item.durationDays });
     }
     return t("redemption.usageReward", { amount: formatCreditUSD(item.creditUSD) });
   }
@@ -1055,6 +1071,7 @@ export function BillingRedemptionSection({ plans, billingMode, loading }: Billin
                           ...current,
                           mode,
                           planID: mode === "period" ? current.planID || defaultRedemptionPlanID : current.planID,
+                          durationDays: mode === "period" ? current.durationDays || "30" : "",
                         } : current);
                       }}
                     >
@@ -1085,17 +1102,34 @@ export function BillingRedemptionSection({ plans, billingMode, loading }: Billin
                 </div>
 
                 {redemptionDialogForm.mode === "usage" ? (
-                  <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground">{t("redemption.creditUSD")}</p>
-                    <Input
-                      id="redemption-credit"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={redemptionDialogForm.creditUSD}
-                      disabled={redemptionSaving || Boolean(redemptionDialogForm.id)}
-                      onChange={(event) => setRedemptionForm((current) => current ? { ...current, creditUSD: event.target.value } : current)}
-                    />
+                  <div className="grid grid-cols-2 gap-5">
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">{t("redemption.creditUSD")}</p>
+                      <Input
+                        id="redemption-credit"
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={redemptionDialogForm.creditUSD}
+                        disabled={redemptionSaving || Boolean(redemptionDialogForm.id)}
+                        onChange={(event) => setRedemptionForm((current) => current ? { ...current, creditUSD: event.target.value } : current)}
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-xs text-muted-foreground">{t("redemption.creditDurationDays")}</p>
+                      <Input
+                        id="redemption-credit-duration"
+                        type="number"
+                        min={0.1}
+                        max={3650}
+                        step={0.1}
+                        value={redemptionDialogForm.durationDays}
+                        placeholder={t("redemption.permanent")}
+                        disabled={redemptionSaving || Boolean(redemptionDialogForm.id)}
+                        onChange={(event) => setRedemptionForm((current) => current ? { ...current, durationDays: event.target.value } : current)}
+                      />
+                    </div>
+                    <p className="col-span-2 text-xs text-muted-foreground">{t("redemption.creditDurationHint")}</p>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-5">

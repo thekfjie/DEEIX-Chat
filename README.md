@@ -446,3 +446,8 @@ DEEIX Chat is built on the open-source ecosystem. Thanks to all maintainers and 
 ## License
 
 DEEIX Chat is licensed under the [Apache License 2.0](./LICENSE).
+
+
+## 数据位置与实例恢复
+
+SQLite 单机部署通过项目的 `data` 命令定位并导出数据库、引用的原件与文本提取成果。见[实例数据与恢复](docs/data-recovery.md)。
